@@ -59,20 +59,34 @@ async function run(): Promise<void> {
     core.endGroup();
 
     core.startGroup("🚀 Upload site preview...");
-    const curlCommand = [
+    const { stdout, stderr, exitCode } = await execa(
       "curl",
-      `-F repo=${repoString}`,
-      `-F app_secret=${primerSpecPreviewSecret}`,
-      `-F pr_number=${basename}`,
-      "-F site=@_site.tar.gz",
-      "https://preview.sesh.rs/upload-site-preview",
-    ].join(" ");
-    core.info(curlCommand);
-    const { stdout: curlOutput, stderr: curlErr } = execa.commandSync(
-      curlCommand
+      [
+        "--write-out",
+        "\n%{http_code}",
+        "-F",
+        `repo=${repoString}`,
+        "-F",
+        `app_secret=${primerSpecPreviewSecret}`,
+        "-F",
+        `pr_number=${basename}`,
+        "-F",
+        "site=@_site.tar.gz",
+        "https://preview.sesh.rs/upload-site-preview",
+      ],
+      { reject: false }
     );
-    core.info(curlOutput);
-    core.info(curlErr);
+    const statusIndex = stdout.lastIndexOf("\n");
+    const status = stdout.slice(statusIndex + 1);
+    core.info(stdout.slice(0, statusIndex));
+    core.info(stderr);
+    if (exitCode !== 0 || !/^2\d\d$/.test(status)) {
+      throw new Error(
+        `Preview upload failed (HTTP ${
+          status || "unknown"
+        }, curl exit ${exitCode})`
+      );
+    }
     core.info("Uploaded to Primer Spec Preview");
     core.endGroup();
 
