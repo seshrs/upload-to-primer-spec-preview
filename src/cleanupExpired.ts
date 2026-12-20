@@ -17,7 +17,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export default async function cleanupExpiredDeployments(
   octokit: Octokit,
   repo: RepoType,
-  maxAgeDays: number
+  maxAgeDays: number,
+  exceptId?: number
 ): Promise<void> {
   const cutoff = Date.now() - maxAgeDays * DAY_MS;
   const deployments = await octokit.paginate(
@@ -28,6 +29,10 @@ export default async function cleanupExpiredDeployments(
   let deactivated = 0;
   for (const deployment of deployments) {
     if (!deployment.environment.startsWith(ENVIRONMENT_PREFIX)) continue;
+    if (deployment.id === exceptId) continue;
+    // A deployment's latest status can't predate the deployment itself, so a
+    // recent deployment can't be expired. Saves an API call.
+    if (new Date(deployment.created_at).getTime() > cutoff) continue;
 
     // Statuses are returned newest first.
     const { data: statuses } = await octokit.rest.repos.listDeploymentStatuses({

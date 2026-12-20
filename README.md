@@ -83,9 +83,11 @@ The Jekyll build steps above should be skipped on `closed` events (add `if: gith
 
 Pull requests from forks are skipped with a warning, since GitHub withholds secrets from them.
 
-## Cleaning up expired previews
+## Expired previews
 
-The preview service deletes previews after 30 days, but GitHub has no expiry for deployments, so the deployment would keep showing as active. The deployment's description states the expiry date, and you can add a scheduled workflow that marks expired preview deployments as inactive. Outside of `pull_request` events the action does only this cleanup:
+The preview service deletes previews after 30 days, but GitHub has no expiry for deployments. The deployment's description states the expiry date, and every time the action runs on a pull request it also marks expired `pr-preview-*` deployments in the repo (from other PRs) as inactive. No extra workflow is needed.
+
+Previews that expire while a repo has no PR activity stay marked active until the next run. If that bothers you, optionally add a scheduled workflow; outside `pull_request` events the action does only this cleanup:
 
 ```yaml
 name: Expire spec previews
@@ -102,8 +104,6 @@ jobs:
       - uses: seshrs/upload-to-primer-spec-preview@v1
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Optional, defaults to 30:
-          # cleanup_max_age_days: "30"
 ```
 
 ## Contributing

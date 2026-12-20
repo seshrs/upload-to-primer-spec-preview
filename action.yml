@@ -26,7 +26,7 @@ inputs:
   cleanup_max_age_days:
     required: false
     default: "30"
-    description: "Only used when the action runs outside a pull_request event (e.g. on a schedule or workflow_dispatch): preview deployments whose latest status is older than this many days are marked inactive"
+    description: "Preview deployments whose latest status is older than this many days are marked inactive. Checked on every PR run, and on non-PR events (e.g. schedule) where it is the only thing the action does"
 outputs:
   preview_url:
     description: "URL of the uploaded site preview"

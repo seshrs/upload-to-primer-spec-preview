@@ -12,6 +12,14 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function getCleanupMaxAgeDays(): number {
+  const maxAgeDays = Number(core.getInput("cleanup_max_age_days") || "30");
+  if (!Number.isFinite(maxAgeDays) || maxAgeDays < 0) {
+    throw new Error("cleanup_max_age_days must be a non-negative number");
+  }
+  return maxAgeDays;
+}
+
 async function run(): Promise<void> {
   try {
     const { context } = github;
@@ -19,10 +27,7 @@ async function run(): Promise<void> {
     if (!pullRequest) {
       // Outside of pull requests (schedule, workflow_dispatch, ...) the action
       // only retires expired preview deployments.
-      const maxAgeDays = Number(core.getInput("cleanup_max_age_days") || "30");
-      if (!Number.isFinite(maxAgeDays) || maxAgeDays < 0) {
-        throw new Error("cleanup_max_age_days must be a non-negative number");
-      }
+      const maxAgeDays = getCleanupMaxAgeDays();
       const token = core.getInput("GITHUB_TOKEN", { required: true });
       await cleanupExpiredDeployments(
         github.getOctokit(token),
@@ -125,11 +130,19 @@ async function run(): Promise<void> {
     if (shouldDeploy) {
       core.startGroup("📦 Create GitHub deployment");
       try {
-        await createDeployment(octokit, context.repo, {
+        const deploymentId = await createDeployment(octokit, context.repo, {
           basename,
           ref: pullRequest.head?.sha || context.sha,
           previewUrl,
         });
+        // Opportunistically retire expired previews of other PRs, so repos
+        // don't need a separate scheduled workflow.
+        await cleanupExpiredDeployments(
+          octokit,
+          context.repo,
+          getCleanupMaxAgeDays(),
+          deploymentId
+        );
       } catch (error) {
         // Most likely the workflow lacks `deployments: write`.
         core.warning(

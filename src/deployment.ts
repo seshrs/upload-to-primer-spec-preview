@@ -23,7 +23,7 @@ export async function createDeployment(
   octokit: Octokit,
   repo: RepoType,
   options: { basename: string; ref: string; previewUrl: string }
-): Promise<void> {
+): Promise<number> {
   const environment = environmentName(options.basename);
   const { data } = await octokit.rest.repos.createDeployment({
     ...repo,
@@ -51,6 +51,7 @@ export async function createDeployment(
   core.info(`Created deployment ${data.id} for environment ${environment}`);
 
   await deactivateDeployments(octokit, repo, options.basename, data.id);
+  return data.id;
 }
 
 /**

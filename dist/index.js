@@ -57,13 +57,19 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * Marks preview deployments as inactive once their latest status is older
  * than `maxAgeDays` (the preview service deletes previews after that time).
  */
-function cleanupExpiredDeployments(octokit, repo, maxAgeDays) {
+function cleanupExpiredDeployments(octokit, repo, maxAgeDays, exceptId) {
     return __awaiter(this, void 0, void 0, function* () {
         const cutoff = Date.now() - maxAgeDays * DAY_MS;
         const deployments = yield octokit.paginate(octokit.rest.repos.listDeployments, Object.assign(Object.assign({}, repo), { per_page: 100 }));
         let deactivated = 0;
         for (const deployment of deployments) {
             if (!deployment.environment.startsWith(deployment_1.ENVIRONMENT_PREFIX))
+                continue;
+            if (deployment.id === exceptId)
+                continue;
+            // A deployment's latest status can't predate the deployment itself, so a
+            // recent deployment can't be expired. Saves an API call.
+            if (new Date(deployment.created_at).getTime() > cutoff)
                 continue;
             // Statuses are returned newest first.
             const { data: statuses } = yield octokit.rest.repos.listDeploymentStatuses(Object.assign(Object.assign({}, repo), { deployment_id: deployment.id, per_page: 1 }));
@@ -238,6 +244,7 @@ function createDeployment(octokit, repo, options) {
         yield octokit.rest.repos.createDeploymentStatus(Object.assign(Object.assign({}, repo), { deployment_id: data.id, state: "success", environment, environment_url: options.previewUrl, log_url: getRunUrl(repo), description: `Spec preview is ready (expires ${(0, previewUrl_1.getExpiryDate)()})` }));
         core.info(`Created deployment ${data.id} for environment ${environment}`);
         yield deactivateDeployments(octokit, repo, options.basename, data.id);
+        return data.id;
     });
 }
 /**
@@ -325,6 +332,13 @@ const previewUrl_1 = __nccwpck_require__(707);
 function errorMessage(error) {
     return error instanceof Error ? error.message : String(error);
 }
+function getCleanupMaxAgeDays() {
+    const maxAgeDays = Number(core.getInput("cleanup_max_age_days") || "30");
+    if (!Number.isFinite(maxAgeDays) || maxAgeDays < 0) {
+        throw new Error("cleanup_max_age_days must be a non-negative number");
+    }
+    return maxAgeDays;
+}
 function run() {
     return __awaiter(this, void 0, void 0, function* () {
         var _a, _b, _c;
@@ -334,10 +348,7 @@ function run() {
             if (!pullRequest) {
                 // Outside of pull requests (schedule, workflow_dispatch, ...) the action
                 // only retires expired preview deployments.
-                const maxAgeDays = Number(core.getInput("cleanup_max_age_days") || "30");
-                if (!Number.isFinite(maxAgeDays) || maxAgeDays < 0) {
-                    throw new Error("cleanup_max_age_days must be a non-negative number");
-                }
+                const maxAgeDays = getCleanupMaxAgeDays();
                 const token = core.getInput("GITHUB_TOKEN", { required: true });
                 yield (0, cleanupExpired_1.default)(github.getOctokit(token), context.repo, maxAgeDays);
                 return;
@@ -417,11 +428,14 @@ function run() {
             if (shouldDeploy) {
                 core.startGroup("📦 Create GitHub deployment");
                 try {
-                    yield (0, deployment_1.createDeployment)(octokit, context.repo, {
+                    const deploymentId = yield (0, deployment_1.createDeployment)(octokit, context.repo, {
                         basename,
                         ref: ((_c = pullRequest.head) === null || _c === void 0 ? void 0 : _c.sha) || context.sha,
                         previewUrl,
                     });
+                    // Opportunistically retire expired previews of other PRs, so repos
+                    // don't need a separate scheduled workflow.
+                    yield (0, cleanupExpired_1.default)(octokit, context.repo, getCleanupMaxAgeDays(), deploymentId);
                 }
                 catch (error) {
                     // Most likely the workflow lacks `deployments: write`.
