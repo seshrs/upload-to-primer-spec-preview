@@ -1,5 +1,6 @@
 import * as core from "@actions/core";
 import { GitHub } from "@actions/github/lib/utils";
+import { getExpiryDate } from "./previewUrl";
 
 type Octokit = InstanceType<typeof GitHub>;
 type RepoType = {
@@ -7,8 +8,10 @@ type RepoType = {
   repo: string;
 };
 
+export const ENVIRONMENT_PREFIX = "pr-preview-";
+
 export function environmentName(basename: string): string {
-  return `pr-preview-${basename}`;
+  return `${ENVIRONMENT_PREFIX}${basename}`;
 }
 
 /**
@@ -43,7 +46,7 @@ export async function createDeployment(
     environment,
     environment_url: options.previewUrl,
     log_url: getRunUrl(repo),
-    description: "Spec preview is ready",
+    description: `Spec preview is ready (expires ${getExpiryDate()})`,
   });
   core.info(`Created deployment ${data.id} for environment ${environment}`);
 

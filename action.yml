@@ -23,6 +23,10 @@ inputs:
     required: false
     default: "true"
     description: "Record a GitHub deployment with the preview URL as its environment URL (requires deployments: write). Also marks it inactive when the PR is closed, if the workflow runs on the `closed` event type"
+  cleanup_max_age_days:
+    required: false
+    default: "30"
+    description: "Only used when the action runs outside a pull_request event (e.g. on a schedule or workflow_dispatch): preview deployments whose latest status is older than this many days are marked inactive"
 outputs:
   preview_url:
     description: "URL of the uploaded site preview"

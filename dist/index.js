@@ -1,6 +1,88 @@
 require('./sourcemap-register.js');/******/ (() => { // webpackBootstrap
 /******/ 	var __webpack_modules__ = ({
 
+/***/ 1899:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
+    return new (P || (P = Promise))(function (resolve, reject) {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    });
+};
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports["default"] = cleanupExpiredDeployments;
+const core = __importStar(__nccwpck_require__(7484));
+const deployment_1 = __nccwpck_require__(8349);
+const DAY_MS = 24 * 60 * 60 * 1000;
+/**
+ * Marks preview deployments as inactive once their latest status is older
+ * than `maxAgeDays` (the preview service deletes previews after that time).
+ */
+function cleanupExpiredDeployments(octokit, repo, maxAgeDays) {
+    return __awaiter(this, void 0, void 0, function* () {
+        const cutoff = Date.now() - maxAgeDays * DAY_MS;
+        const deployments = yield octokit.paginate(octokit.rest.repos.listDeployments, Object.assign(Object.assign({}, repo), { per_page: 100 }));
+        let deactivated = 0;
+        for (const deployment of deployments) {
+            if (!deployment.environment.startsWith(deployment_1.ENVIRONMENT_PREFIX))
+                continue;
+            // Statuses are returned newest first.
+            const { data: statuses } = yield octokit.rest.repos.listDeploymentStatuses(Object.assign(Object.assign({}, repo), { deployment_id: deployment.id, per_page: 1 }));
+            const latest = statuses[0];
+            if (!latest || latest.state !== "success")
+                continue;
+            if (new Date(latest.created_at).getTime() > cutoff)
+                continue;
+            yield octokit.rest.repos.createDeploymentStatus(Object.assign(Object.assign({}, repo), { deployment_id: deployment.id, state: "inactive", description: "Spec preview expired" }));
+            core.info(`Marked ${deployment.environment} (deployment ${deployment.id}) inactive.`);
+            deactivated++;
+        }
+        core.info(`Checked ${deployments.length} deployments; marked ${deactivated} expired.`);
+    });
+}
+
+
+/***/ }),
+
 /***/ 3733:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
@@ -131,12 +213,15 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.ENVIRONMENT_PREFIX = void 0;
 exports.environmentName = environmentName;
 exports.createDeployment = createDeployment;
 exports.deactivateDeployments = deactivateDeployments;
 const core = __importStar(__nccwpck_require__(7484));
+const previewUrl_1 = __nccwpck_require__(707);
+exports.ENVIRONMENT_PREFIX = "pr-preview-";
 function environmentName(basename) {
-    return `pr-preview-${basename}`;
+    return `${exports.ENVIRONMENT_PREFIX}${basename}`;
 }
 /**
  * Records a successful deployment (shown as a "View deployment" button on the
@@ -150,7 +235,7 @@ function createDeployment(octokit, repo, options) {
         if (!("id" in data)) {
             throw new Error(`Could not create deployment: ${data.message}`);
         }
-        yield octokit.rest.repos.createDeploymentStatus(Object.assign(Object.assign({}, repo), { deployment_id: data.id, state: "success", environment, environment_url: options.previewUrl, log_url: getRunUrl(repo), description: "Spec preview is ready" }));
+        yield octokit.rest.repos.createDeploymentStatus(Object.assign(Object.assign({}, repo), { deployment_id: data.id, state: "success", environment, environment_url: options.previewUrl, log_url: getRunUrl(repo), description: `Spec preview is ready (expires ${(0, previewUrl_1.getExpiryDate)()})` }));
         core.info(`Created deployment ${data.id} for environment ${environment}`);
         yield deactivateDeployments(octokit, repo, options.basename, data.id);
     });
@@ -235,6 +320,7 @@ const fs = __importStar(__nccwpck_require__(9896));
 const execa_1 = __importDefault(__nccwpck_require__(8204));
 const createOrUpdateComment_1 = __importDefault(__nccwpck_require__(3733));
 const deployment_1 = __nccwpck_require__(8349);
+const cleanupExpired_1 = __importDefault(__nccwpck_require__(1899));
 const previewUrl_1 = __nccwpck_require__(707);
 function errorMessage(error) {
     return error instanceof Error ? error.message : String(error);
@@ -246,7 +332,14 @@ function run() {
             const { context } = github;
             const pullRequest = context.payload.pull_request;
             if (!pullRequest) {
-                core.setFailed("This action only runs on pull_request events.");
+                // Outside of pull requests (schedule, workflow_dispatch, ...) the action
+                // only retires expired preview deployments.
+                const maxAgeDays = Number(core.getInput("cleanup_max_age_days") || "30");
+                if (!Number.isFinite(maxAgeDays) || maxAgeDays < 0) {
+                    throw new Error("cleanup_max_age_days must be a non-negative number");
+                }
+                const token = core.getInput("GITHUB_TOKEN", { required: true });
+                yield (0, cleanupExpired_1.default)(github.getOctokit(token), context.repo, maxAgeDays);
                 return;
             }
             const prNumber = pullRequest.number;
@@ -365,16 +458,18 @@ run();
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.PREVIEW_HOST = void 0;
+exports.EXPIRY_DAYS = exports.PREVIEW_HOST = void 0;
 exports.getPreviewUrl = getPreviewUrl;
 exports.getExpiryDate = getExpiryDate;
 exports.PREVIEW_HOST = "https://preview.sesh.rs";
 function getPreviewUrl(repo, basename) {
     return `${exports.PREVIEW_HOST}/previews/${repo.owner}/${repo.repo}/${basename}/`;
 }
+// How long the Primer Spec Preview service keeps an uploaded preview.
+exports.EXPIRY_DAYS = 30;
 function getExpiryDate() {
     const date = new Date();
-    date.setDate(date.getDate() + 30);
+    date.setDate(date.getDate() + exports.EXPIRY_DAYS);
     return date.toDateString();
 }
 

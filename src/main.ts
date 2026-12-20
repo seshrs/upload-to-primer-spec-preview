@@ -5,6 +5,7 @@ import execa from "execa";
 
 import createOrUpdateComment from "./createOrUpdateComment";
 import { createDeployment, deactivateDeployments } from "./deployment";
+import cleanupExpiredDeployments from "./cleanupExpired";
 import { getExpiryDate, getPreviewUrl, PREVIEW_HOST } from "./previewUrl";
 
 function errorMessage(error: unknown): string {
@@ -16,7 +17,18 @@ async function run(): Promise<void> {
     const { context } = github;
     const pullRequest = context.payload.pull_request;
     if (!pullRequest) {
-      core.setFailed("This action only runs on pull_request events.");
+      // Outside of pull requests (schedule, workflow_dispatch, ...) the action
+      // only retires expired preview deployments.
+      const maxAgeDays = Number(core.getInput("cleanup_max_age_days") || "30");
+      if (!Number.isFinite(maxAgeDays) || maxAgeDays < 0) {
+        throw new Error("cleanup_max_age_days must be a non-negative number");
+      }
+      const token = core.getInput("GITHUB_TOKEN", { required: true });
+      await cleanupExpiredDeployments(
+        github.getOctokit(token),
+        context.repo,
+        maxAgeDays
+      );
       return;
     }
     const prNumber: number = pullRequest.number;
