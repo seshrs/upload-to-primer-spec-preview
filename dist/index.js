@@ -404,12 +404,15 @@ function run() {
             core.info("Created _site.tar.gz");
             core.endGroup();
             core.startGroup("🚀 Upload site preview...");
-            // Pass the secret via stdin-free `--form-string` args (no shell involved)
-            // and use --fail so HTTP errors fail the action.
-            const { stdout, stderr } = yield (0, execa_1.default)("curl", [
+            // Pass the secret via --form-string args (no shell involved). --fail-with-body
+            // covers 4xx/5xx; --write-out lets us also reject 3xx (curl doesn't follow
+            // redirects here, and a redirect means the upload was not accepted).
+            const { stdout, stderr, exitCode } = yield (0, execa_1.default)("curl", [
                 "--fail-with-body",
                 "--silent",
                 "--show-error",
+                "--write-out",
+                "\n%{http_code}",
                 "--form-string",
                 `repo=${baseRepo}`,
                 "--form-string",
@@ -419,10 +422,15 @@ function run() {
                 "-F",
                 "site=@_site.tar.gz",
                 `${previewUrl_1.PREVIEW_HOST}/upload-site-preview`,
-            ]);
-            core.info(stdout);
+            ], { reject: false });
+            const statusIndex = stdout.lastIndexOf("\n");
+            const status = stdout.slice(statusIndex + 1);
+            core.info(stdout.slice(0, statusIndex));
             if (stderr)
                 core.info(stderr);
+            if (exitCode !== 0 || !/^2\d\d$/.test(status)) {
+                throw new Error(`Preview upload failed (HTTP ${status || "unknown"}, curl exit ${exitCode})`);
+            }
             core.info("Uploaded to Primer Spec Preview");
             core.endGroup();
             if (shouldDeploy) {
