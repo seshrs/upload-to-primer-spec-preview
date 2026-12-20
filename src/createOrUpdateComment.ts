@@ -1,5 +1,6 @@
 import * as core from "@actions/core";
 import { GitHub } from "@actions/github/lib/utils";
+import { getExpiryDate } from "./previewUrl";
 
 type Octokit = InstanceType<typeof GitHub>;
 type RepoType = {
@@ -15,26 +16,23 @@ const HEADER_COMMENT = "<!-- Primer Spec Preview PR Comment -->";
 export default async function createOrUpdateComment(
   octokit: Octokit,
   repo: RepoType,
-  prNumber: number
+  prNumber: number,
+  previewUrl: string
 ): Promise<void> {
-  const commentBody = `${HEADER_COMMENT}\nThe spec from this PR is available at https://preview.sesh.rs/previews/${
-    repo.owner
-  }/${
-    repo.repo
-  }/${prNumber}/.\n\n<sup>(Available until ${getExpiryDate()}.)</sup>`;
+  const commentBody = `${HEADER_COMMENT}\nThe spec from this PR is available at ${previewUrl}.\n\n<sup>(Available until ${getExpiryDate()}.)</sup>`;
   core.info(`Using comment body:\n${commentBody}`);
 
   const previousCommentId = await findPreviousComment(octokit, repo, prNumber);
   if (previousCommentId) {
     core.info("Updating previous comment.");
-    await octokit.issues.updateComment({
+    await octokit.rest.issues.updateComment({
       ...repo,
       comment_id: previousCommentId,
       body: commentBody,
     });
   } else {
     core.info("Creating new comment.");
-    await octokit.issues.createComment({
+    await octokit.rest.issues.createComment({
       ...repo,
       issue_number: prNumber,
       body: commentBody,
@@ -47,18 +45,15 @@ async function findPreviousComment(
   repo: RepoType,
   issue_number: number
 ): Promise<number | null> {
-  const { data: comments } = await octokit.issues.listComments({
+  // Paginate: a busy PR can have far more than the default page of 30
+  // comments, and missing the sticky comment would create duplicates.
+  const comments = await octokit.paginate(octokit.rest.issues.listComments, {
     ...repo,
     issue_number,
+    per_page: 100,
   });
   return (
     comments.find((comment) => comment.body?.includes(HEADER_COMMENT))?.id ??
     null
   );
-}
-
-function getExpiryDate(): string {
-  const date = new Date();
-  date.setDate(date.getDate() + 30);
-  return date.toDateString();
 }
