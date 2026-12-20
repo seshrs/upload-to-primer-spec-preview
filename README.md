@@ -1,8 +1,49 @@
 # Upload to Primer Spec Preview
 
-This GitHub Action uploads and deploys a site preview build to the Primer Spec Preview service. It adds a comment to the Pull Request with a link to the site preview, and also records a GitHub **deployment** so the link appears as a "View deployment" button on the PR and in the repository's Environments page (it can't get buried by other activity). The URL is also written to the job summary and the `preview_url` output.
+This GitHub Action uploads a built Jekyll site to the [Primer Spec Preview](https://github.com/seshrs/primer-spec-preview) service so every pull request gets a live preview URL. After uploading it:
+
+- records a GitHub **deployment** (environment `pr-preview-<PR number>`), so the link appears as a "View deployment" button on the PR and on the repo's Environments page, where other PR activity can't bury it;
+- posts (or updates) a single sticky **comment** on the PR with the link;
+- writes the link to the job summary and the `preview_url` output.
 
 Contact seshrs@umich.edu if you have questions.
+
+## Inputs
+
+| Input | Required | Default | Description |
+| --- | --- | --- | --- |
+| `GITHUB_TOKEN` | yes | | Pass `${{ secrets.GITHUB_TOKEN }}`. |
+| `PRIMER_SPEC_PREVIEW_SECRET` | yes | | Secret expected by the preview service. Store it as an Actions secret (not a deploy key). |
+| `site_directory_path` | no | `_site` | Directory containing the built site. |
+| `custom_basename` | no | PR number | Basename for the preview URL (max 20 chars, no `/`). |
+| `comment` | no | `true` | Post/update the sticky PR comment. |
+| `deployment` | no | `true` | Record a GitHub deployment. |
+| `cleanup_max_age_days` | no | `30` | Deployments older than this are marked inactive (see [Expired previews](#expired-previews)). |
+
+**Output:** `preview_url`: the URL of the uploaded preview.
+
+## Permissions
+
+The workflow job needs:
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write   # sticky comment
+  deployments: write     # deployment + cleanup
+```
+
+If `deployments: write` is missing, the action logs a warning and still uploads and comments.
+
+## Limitations
+
+- Pull requests from **forks** are skipped with a warning (GitHub withholds secrets from them).
+- Runs on `node24`. Self-hosted runners must be recent enough to run Node 24 actions.
+
+## Versions
+
+- `v2`: Node 24 runtime, GitHub deployments, expiry cleanup. Workflows need `deployments: write` to get the deployment.
+- `v1`: previous version (Node 12, comment only).
 
 ## Usage with Jekyll Site
 
@@ -64,13 +105,14 @@ jobs:
         with:
           enable_cache: true
 
-      # Upload the site to Primer Spec Preview and comment on the PR.
+      # Upload the site to Primer Spec Preview, comment on the PR and record a
+      # GitHub deployment.
       # TODO: Store the Primer Spec Preview secret as an encrypted repo or
       # organization secret named `PRIMER_SPEC_PREVIEW_SECRET`.
       # Docs: https://docs.github.com/en/free-pro-team@latest/actions/reference/encrypted-secrets#creating-encrypted-secrets-for-an-organization
       # Docs: https://github.com/seshrs/upload-to-primer-spec-preview
       - name: 🚀 Upload to Primer Spec Preview
-        uses: seshrs/upload-to-primer-spec-preview@v1
+        uses: seshrs/upload-to-primer-spec-preview@v2
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PRIMER_SPEC_PREVIEW_SECRET: ${{ secrets.PRIMER_SPEC_PREVIEW_SECRET }}
@@ -106,14 +148,19 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
+## Troubleshooting
+
+- **Upload fails with an HTTP error**: the action fails on non-2xx responses from the preview service. Check that `PRIMER_SPEC_PREVIEW_SECRET` is set on the repo (or shared from the org) and correct.
+- **No deployment appears**: check the job log for "Could not create deployment"; usually `deployments: write` is missing.
+- **"Site directory does not exist"**: the Jekyll build step must run first and produce `_site/` (or set `site_directory_path`).
+
 ## Contributing
 
-Install the dependencies  
+See [AGENTS.md](AGENTS.md) for the layout, commands and release process. In short:
+
 ```bash
-$ npm install
+npm ci
+npm run all   # build, format, lint, package (dist/), test
 ```
 
-Build the typescript and package it for distribution
-```bash
-$ npm run build && npm run package
-```
+`dist/` is committed and is what GitHub runs, so rebuild and commit it with any change under `src/`.
