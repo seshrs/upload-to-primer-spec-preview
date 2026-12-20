@@ -15,6 +15,17 @@ inputs:
   custom_basename:
     required: false
     description: "The basename for the preview URL. By default, this is the PR number"
+  comment:
+    required: false
+    default: "true"
+    description: "Post/update a sticky comment on the PR with the preview URL (requires pull-requests: write)"
+  deployment:
+    required: false
+    default: "true"
+    description: "Record a GitHub deployment with the preview URL as its environment URL (requires deployments: write). Also marks it inactive when the PR is closed, if the workflow runs on the `closed` event type"
+outputs:
+  preview_url:
+    description: "URL of the uploaded site preview"
 runs:
-  using: "node12"
+  using: "node24"
   main: "dist/index.js"

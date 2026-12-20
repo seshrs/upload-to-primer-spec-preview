@@ -1,6 +1,6 @@
 # Upload to Primer Spec Preview
 
-This GitHub Action uploads and deploys a site preview build to the Primer Spec Preview service. It also adds a comment to the Pull Request with a link to the site preview.
+This GitHub Action uploads and deploys a site preview build to the Primer Spec Preview service. It adds a comment to the Pull Request with a link to the site preview, and also records a GitHub **deployment** so the link appears as a "View deployment" button on the PR and in the repository's Environments page (it can't get buried by other activity). The URL is also written to the job summary and the `preview_url` output.
 
 Contact seshrs@umich.edu if you have questions.
 
@@ -18,6 +18,8 @@ name: Generate spec preview
 # `docs/` directory has been modified.
 on:
   pull_request:
+    # `closed` lets the action mark the preview deployment as inactive.
+    types: [opened, synchronize, reopened, closed]
     paths:
       # TODO: Change this to the directory containing your Jekyll site
       - "docs/**"
@@ -31,12 +33,18 @@ jobs:
     # https://github.com/actions/virtual-environments
     runs-on: ubuntu-latest
 
+    # Needed to comment on the PR and to record the deployment.
+    permissions:
+      contents: read
+      pull-requests: write
+      deployments: write
+
     # Sequence of tasks for this job
     steps:
       # Check out latest code using a pre-existing GH action
       # Docs: https://github.com/actions/checkout
       - name: 📁 Checkout code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
 
       # A Ruby environment is required to build Jekyll websites. Use the
       # official GH action provided by Ruby.
@@ -44,7 +52,7 @@ jobs:
       - name: 💎 Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.0'
+          ruby-version: '3.3'
 
       # Build the Jekyll site. This GH action from the marketplace is
       # indirectly endorsed by Jekyll, and simply builds the Jekyll site
@@ -66,7 +74,14 @@ jobs:
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PRIMER_SPEC_PREVIEW_SECRET: ${{ secrets.PRIMER_SPEC_PREVIEW_SECRET }}
+          # Optional (both default to "true"):
+          # comment: "true"     # sticky PR comment (needs pull-requests: write)
+          # deployment: "true"  # GitHub deployment (needs deployments: write)
 ```
+
+The Jekyll build steps above should be skipped on `closed` events (add `if: github.event.action != 'closed'`), since the action only needs to deactivate the deployment then.
+
+Pull requests from forks are skipped with a warning, since GitHub withholds secrets from them.
 
 ## Contributing
 
