@@ -95,7 +95,7 @@ jobs:
       # Docs: https://github.com/seshrs/build-primer-spec-action
       - name: 🛠 Build Primer Spec website
         if: github.event.action != 'closed'
-        uses: seshrs/build-primer-spec-action@v1
+        uses: seshrs/build-primer-spec-action@v2
 
       # Upload the site to Primer Spec Preview, comment on the PR and record a
       # GitHub deployment.
