@@ -85,25 +85,17 @@ jobs:
       # Check out latest code using a pre-existing GH action
       # Docs: https://github.com/actions/checkout
       - name: 📁 Checkout code
+        if: github.event.action != 'closed'
         uses: actions/checkout@v4
 
-      # A Ruby environment is required to build Jekyll websites. Use the
-      # official GH action provided by Ruby.
-      # Docs: https://github.com/ruby/setup-ruby
-      - name: 💎 Setup Ruby
-        uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: '3.3'
-
-      # Build the Jekyll site. This GH action from the marketplace is
-      # indirectly endorsed by Jekyll, and simply builds the Jekyll site
-      # without deploying it. The Jekyll build output is placed in an `_site/`
-      # directory.
-      # Docs: https://github.com/limjh16/jekyll-action-ts
-      - name: 🛠 Build Jekyll site
-        uses: limjh16/jekyll-action-ts@v2
-        with:
-          enable_cache: true
+      # Build the Primer Spec site (Ruby + Jekyll, plus PDFs) using
+      # `build-primer-spec-action`. It places the built website in `_site/`.
+      # Skipped on `closed` events: the upload action only needs to deactivate
+      # the deployment then.
+      # Docs: https://github.com/seshrs/build-primer-spec-action
+      - name: 🛠 Build Primer Spec website
+        if: github.event.action != 'closed'
+        uses: seshrs/build-primer-spec-action@v1
 
       # Upload the site to Primer Spec Preview, comment on the PR and record a
       # GitHub deployment.
@@ -121,7 +113,7 @@ jobs:
           # deployment: "true"  # GitHub deployment (needs deployments: write)
 ```
 
-The Jekyll build steps above should be skipped on `closed` events (add `if: github.event.action != 'closed'`), since the action only needs to deactivate the deployment then.
+The build step above uses [`seshrs/build-primer-spec-action`](https://github.com/seshrs/build-primer-spec-action); see its README for inputs such as `ruby_version` and `generate_pdfs`. Any step that leaves the built site in `_site/` works, so you can substitute your own Jekyll build, but keep it skipped on `closed` events.
 
 Pull requests from forks are skipped with a warning, since GitHub withholds secrets from them.
 
