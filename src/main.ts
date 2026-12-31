@@ -32,7 +32,7 @@ async function run(): Promise<void> {
       await cleanupExpiredDeployments(
         github.getOctokit(token),
         context.repo,
-        maxAgeDays
+        maxAgeDays,
       );
       return;
     }
@@ -44,7 +44,7 @@ async function run(): Promise<void> {
     const baseRepo = `${context.repo.owner}/${context.repo.repo}`;
     if (headRepo && headRepo !== baseRepo) {
       core.warning(
-        "Skipping spec preview: pull requests from forks cannot access the secrets required to upload a preview."
+        "Skipping spec preview: pull requests from forks cannot access the secrets required to upload a preview.",
       );
       return;
     }
@@ -77,12 +77,12 @@ async function run(): Promise<void> {
 
     const primerSpecPreviewSecret = core.getInput(
       "PRIMER_SPEC_PREVIEW_SECRET",
-      { required: true }
+      { required: true },
     );
     core.setSecret(primerSpecPreviewSecret);
 
     core.info(
-      `Uploading site preview from ${siteDirectory} for basename #${basename} on repo ${baseRepo}`
+      `Uploading site preview from ${siteDirectory} for basename #${basename} on repo ${baseRepo}`,
     );
 
     if (
@@ -127,7 +127,7 @@ async function run(): Promise<void> {
         "site=@_site.tar.gz",
         `${PREVIEW_HOST}/upload-site-preview`,
       ],
-      { reject: false }
+      { reject: false },
     );
     const statusIndex = stdout.lastIndexOf("\n");
     const status = stdout.slice(statusIndex + 1);
@@ -137,7 +137,7 @@ async function run(): Promise<void> {
       throw new Error(
         `Preview upload failed (HTTP ${
           status || "unknown"
-        }, curl exit ${exitCode})`
+        }, curl exit ${exitCode})`,
       );
     }
     core.info("Uploaded to Primer Spec Preview");
@@ -157,14 +157,14 @@ async function run(): Promise<void> {
           octokit,
           context.repo,
           getCleanupMaxAgeDays(),
-          deploymentId
+          deploymentId,
         );
       } catch (error) {
         // Most likely the workflow lacks `deployments: write`.
         core.warning(
           `Could not create deployment (does the workflow have 'deployments: write' permission?): ${errorMessage(
-            error
-          )}`
+            error,
+          )}`,
         );
       }
       core.endGroup();

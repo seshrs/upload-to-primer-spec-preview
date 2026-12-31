@@ -22,7 +22,7 @@ export function environmentName(basename: string): string {
 export async function createDeployment(
   octokit: Octokit,
   repo: RepoType,
-  options: { basename: string; ref: string; previewUrl: string }
+  options: { basename: string; ref: string; previewUrl: string },
 ): Promise<number> {
   const environment = environmentName(options.basename);
   const { data } = await octokit.rest.repos.createDeployment({
@@ -62,12 +62,12 @@ export async function deactivateDeployments(
   octokit: Octokit,
   repo: RepoType,
   basename: string,
-  exceptId?: number
+  exceptId?: number,
 ): Promise<void> {
   const environment = environmentName(basename);
   const deployments = await octokit.paginate(
     octokit.rest.repos.listDeployments,
-    { ...repo, environment, per_page: 100 }
+    { ...repo, environment, per_page: 100 },
   );
   for (const deployment of deployments) {
     if (deployment.id === exceptId) continue;
