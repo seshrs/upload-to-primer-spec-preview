@@ -17,7 +17,7 @@ export default async function createOrUpdateComment(
   octokit: Octokit,
   repo: RepoType,
   prNumber: number,
-  previewUrl: string
+  previewUrl: string,
 ): Promise<void> {
   const commentBody = `${HEADER_COMMENT}\nThe spec from this PR is available at ${previewUrl}.\n\n<sup>(Available until ${getExpiryDate()}.)</sup>`;
   core.info(`Using comment body:\n${commentBody}`);
@@ -43,7 +43,7 @@ export default async function createOrUpdateComment(
 async function findPreviousComment(
   octokit: Octokit,
   repo: RepoType,
-  issue_number: number
+  issue_number: number,
 ): Promise<number | null> {
   // Paginate: a busy PR can have far more than the default page of 30
   // comments, and missing the sticky comment would create duplicates.

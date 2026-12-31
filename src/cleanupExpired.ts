@@ -18,12 +18,12 @@ export default async function cleanupExpiredDeployments(
   octokit: Octokit,
   repo: RepoType,
   maxAgeDays: number,
-  exceptId?: number
+  exceptId?: number,
 ): Promise<void> {
   const cutoff = Date.now() - maxAgeDays * DAY_MS;
   const deployments = await octokit.paginate(
     octokit.rest.repos.listDeployments,
-    { ...repo, per_page: 100 }
+    { ...repo, per_page: 100 },
   );
 
   let deactivated = 0;
@@ -51,11 +51,11 @@ export default async function cleanupExpiredDeployments(
       description: "Spec preview expired",
     });
     core.info(
-      `Marked ${deployment.environment} (deployment ${deployment.id}) inactive.`
+      `Marked ${deployment.environment} (deployment ${deployment.id}) inactive.`,
     );
     deactivated++;
   }
   core.info(
-    `Checked ${deployments.length} deployments; marked ${deactivated} expired.`
+    `Checked ${deployments.length} deployments; marked ${deactivated} expired.`,
   );
 }
